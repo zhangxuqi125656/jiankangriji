@@ -1,0 +1,588 @@
+<html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>张DC总的运动日历 - 记录运动轨迹</title>
+  
+  <!-- 引入外部资源 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind自定义主题 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3B82F6', // 主色调：蓝色，代表活力和健康
+            secondary: '#10B981', // 辅助色：绿色，代表运动和健康
+            accent: '#F59E0B', // 强调色：橙色，用于突出显示
+            dark: '#1F2937',
+            light: '#F9FAFB',
+            weekend: '#EFF6FF', // 周末背景色
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .calendar-day {
+        @apply aspect-square flex flex-col items-center justify-center rounded-lg transition-all duration-300 cursor-pointer hover:shadow-md hover:scale-105 text-sm md:text-base;
+      }
+      .calendar-day-today {
+        @apply border-2 border-primary font-bold;
+      }
+      .calendar-day-exercised {
+        @apply bg-secondary/20 text-secondary font-medium;
+      }
+      .calendar-day-other-month {
+        @apply text-gray-300 hover:bg-gray-100;
+      }
+      .weekday {
+        @apply bg-white;
+      }
+      .weekend-day {
+        @apply bg-weekend;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 font-sans text-dark min-h-screen flex flex-col">
+  <!-- 顶部导航栏 -->
+  <header class="bg-white shadow-sm sticky top-0 z-50 transition-all duration-300">
+    <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+      <div class="flex items-center space-x-2">
+        <i class="fa fa-calendar-check-o text-primary text-2xl"></i>
+        <h1 class="text-xl md:text-2xl font-bold text-dark">张DC总的运动日历</h1>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <div class="hidden md:flex items-center space-x-1 text-sm text-gray-600">
+          <span class="w-4 h-4 rounded-full bg-secondary/20 inline-block"></span>
+          <span>已运动</span>
+        </div>
+        <button id="statsBtn" class="bg-primary/10 hover:bg-primary/20 text-primary px-3 py-1.5 rounded-full text-sm transition-all duration-300 flex items-center">
+          <i class="fa fa-bar-chart mr-1.5"></i>
+          <span>统计</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区 -->
+  <main class="flex-grow container mx-auto px-4 py-6 md:py-10">
+    <!-- 月份导航 -->
+    <div class="mb-8 bg-white rounded-xl shadow-sm p-4 md:p-6 max-w-3xl mx-auto">
+      <div class="flex justify-between items-center mb-6">
+        <button id="prevMonth" class="p-2 rounded-full hover:bg-gray-100 transition-colors">
+          <i class="fa fa-chevron-left text-gray-600"></i>
+        </button>
+        
+        <h2 id="currentMonth" class="text-xl md:text-2xl font-semibold"></h2>
+        
+        <button id="nextMonth" class="p-2 rounded-full hover:bg-gray-100 transition-colors">
+          <i class="fa fa-chevron-right text-gray-600"></i>
+        </button>
+      </div>
+      
+      <!-- 星期标题 -->
+      <div class="grid grid-cols-7 gap-1 mb-2">
+        <div class="text-center text-xs md:text-sm font-medium text-gray-500 py-2 weekend-day rounded-lg">日</div>
+        <div class="text-center text-xs md:text-sm font-medium text-gray-500 py-2 rounded-lg">一</div>
+        <div class="text-center text-xs md:text-sm font-medium text-gray-500 py-2 rounded-lg">二</div>
+        <div class="text-center text-xs md:text-sm font-medium text-gray-500 py-2 rounded-lg">三</div>
+        <div class="text-center text-xs md:text-sm font-medium text-gray-500 py-2 rounded-lg">四</div>
+        <div class="text-center text-xs md:text-sm font-medium text-gray-500 py-2 rounded-lg">五</div>
+        <div class="text-center text-xs md:text-sm font-medium text-gray-500 py-2 weekend-day rounded-lg">六</div>
+      </div>
+      
+      <!-- 日历网格 -->
+      <div id="calendarGrid" class="grid grid-cols-7 gap-1">
+        <!-- 日历日期将通过JavaScript动态生成 -->
+      </div>
+    </div>
+    
+    <!-- 操作提示 -->
+    <div class="bg-white rounded-xl shadow-sm p-4 md:p-6 text-center max-w-3xl mx-auto">
+      <p class="text-gray-600">点击日期标记或取消运动记录</p>
+      <div class="mt-3 inline-flex items-center text-sm text-gray-500">
+        <span class="w-4 h-4 rounded-full bg-secondary/20 inline-block mr-2"></span>
+        <span>表示当天进行了运动</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- 统计弹窗 -->
+  <div id="statsModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-md mx-4 transform scale-95 transition-transform duration-300">
+      <div class="p-6 border-b">
+        <div class="flex justify-between items-center">
+          <h3 class="text-xl font-semibold">张DC总的运动统计</h3>
+          <button id="closeStats" class="text-gray-500 hover:text-gray-700">
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+      </div>
+      
+      <div class="p-6">
+        <div class="mb-6">
+          <h4 class="text-gray-500 mb-2" id="statsMonthLabel"></h4>
+          <div class="flex items-end gap-4">
+            <div class="text-center">
+              <div class="text-3xl font-bold text-primary" id="statsExercisedDays">0</div>
+              <div class="text-sm text-gray-500">运动天数</div>
+            </div>
+            <div class="text-center">
+              <div class="text-3xl font-bold text-gray-600" id="statsTotalDays">0</div>
+              <div class="text-sm text-gray-500">当月总天数</div>
+            </div>
+            <div class="text-center">
+              <div class="text-3xl font-bold text-accent" id="statsPercentage">0%</div>
+              <div class="text-sm text-gray-500">运动比例</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="bg-gray-50 rounded-lg p-4">
+          <h4 class="text-gray-600 font-medium mb-3">连续运动记录</h4>
+          <div class="text-center py-2">
+            <div class="text-2xl font-bold text-secondary" id="statsStreak">0</div>
+            <div class="text-sm text-gray-500">天</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="p-4 bg-gray-50 rounded-b-xl text-center">
+        <button id="closeStatsBtn" class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg transition-colors">
+          关闭
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 日期操作弹窗 -->
+  <div id="dayModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-sm mx-4 transform scale-95 transition-transform duration-300">
+      <div class="p-6 border-b">
+        <h3 class="text-xl font-semibold" id="dayModalTitle">2023年6月15日</h3>
+      </div>
+      
+      <div class="p-6 text-center">
+        <p class="text-gray-600 mb-6" id="dayModalStatus">你今天进行运动了吗？</p>
+        
+        <div class="flex gap-4">
+          <button id="markAsExercised" class="flex-1 bg-secondary hover:bg-secondary/90 text-white px-4 py-2.5 rounded-lg transition-colors">
+            <i class="fa fa-check mr-2"></i>标记为已运动
+          </button>
+          <button id="markAsNotExercised" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2.5 rounded-lg transition-colors">
+            <i class="fa fa-times mr-2"></i>取消标记
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 页脚 -->
+  <footer class="bg-white border-t mt-8 py-6">
+    <div class="container mx-auto px-4 text-center text-gray-500 text-sm">
+      <p>张DC总的运动日历 © 2023 - 记录每一次运动</p>
+    </div>
+  </footer>
+
+  <script>
+    // 存储当前显示的年月
+    let currentDate = new Date();
+    let currentYear = currentDate.getFullYear();
+    let currentMonth = currentDate.getMonth();
+    
+    // 存储运动记录
+    let exerciseRecords = JSON.parse(localStorage.getItem('exerciseRecords')) || {};
+    
+    // DOM元素
+    const calendarGrid = document.getElementById('calendarGrid');
+    const currentMonthEl = document.getElementById('currentMonth');
+    const prevMonthBtn = document.getElementById('prevMonth');
+    const nextMonthBtn = document.getElementById('nextMonth');
+    const statsBtn = document.getElementById('statsBtn');
+    const statsModal = document.getElementById('statsModal');
+    const closeStats = document.getElementById('closeStats');
+    const closeStatsBtn = document.getElementById('closeStatsBtn');
+    const statsMonthLabel = document.getElementById('statsMonthLabel');
+    const statsExercisedDays = document.getElementById('statsExercisedDays');
+    const statsTotalDays = document.getElementById('statsTotalDays');
+    const statsPercentage = document.getElementById('statsPercentage');
+    const statsStreak = document.getElementById('statsStreak');
+    const dayModal = document.getElementById('dayModal');
+    const dayModalTitle = document.getElementById('dayModalTitle');
+    const dayModalStatus = document.getElementById('dayModalStatus');
+    const markAsExercised = document.getElementById('markAsExercised');
+    const markAsNotExercised = document.getElementById('markAsNotExercised');
+    
+    // 当前选中的日期
+    let selectedDate = null;
+    
+    // 初始化日历
+    function initCalendar() {
+      renderCalendar();
+      setupEventListeners();
+    }
+    
+    // 渲染日历
+    function renderCalendar() {
+      // 清空日历网格
+      calendarGrid.innerHTML = '';
+      
+      // 更新月份标题
+      const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+      currentMonthEl.textContent = `${currentYear}年 ${monthNames[currentMonth]}`;
+      
+      // 获取当月第一天是星期几
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      
+      // 获取当月的天数
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      
+      // 获取上个月的天数
+      const daysInPrevMonth = new Date(currentYear, currentMonth, 0).getDate();
+      
+      // 添加上个月的最后几天
+      for (let i = 0; i < firstDay; i++) {
+        const day = daysInPrevMonth - firstDay + i + 1;
+        const dateEl = createDateElement(day, true, i);
+        calendarGrid.appendChild(dateEl);
+      }
+      
+      // 添加当月的天数
+      const today = new Date();
+      const isCurrentMonth = today.getFullYear() === currentYear && today.getMonth() === currentMonth;
+      
+      for (let day = 1; day <= daysInMonth; day++) {
+        // 计算当前日期是星期几（0-6，0是星期日）
+        const dayOfWeek = new Date(currentYear, currentMonth, day).getDay();
+        const dateEl = createDateElement(day, false, dayOfWeek);
+        
+        // 标记今天
+        if (isCurrentMonth && today.getDate() === day) {
+          dateEl.classList.add('calendar-day-today');
+        }
+        
+        // 标记运动过的日期
+        const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        if (exerciseRecords[dateStr]) {
+          dateEl.classList.add('calendar-day-exercised');
+          dateEl.innerHTML += '<i class="fa fa-check-circle mt-0.5 text-xs md:text-sm"></i>';
+        }
+        
+        calendarGrid.appendChild(dateEl);
+      }
+      
+      // 计算需要添加的下个月的天数
+      const totalCells = 42; // 6行 × 7列
+      const cellsFilled = firstDay + daysInMonth;
+      const daysToAdd = totalCells - cellsFilled;
+      
+      // 添加下个月的前几天
+      for (let day = 1; day <= daysToAdd; day++) {
+        const dayOfWeek = (firstDay + daysInMonth + day - 1) % 7;
+        const dateEl = createDateElement(day, true, dayOfWeek);
+        calendarGrid.appendChild(dateEl);
+      }
+    }
+    
+    // 创建日期元素
+    function createDateElement(day, isOtherMonth, dayOfWeek) {
+      const dateEl = document.createElement('div');
+      dateEl.classList.add('calendar-day');
+      
+      // 根据星期几添加不同的背景色（周末和工作日区分）
+      if (dayOfWeek === 0 || dayOfWeek === 6) {
+        dateEl.classList.add('weekend-day');
+      } else {
+        dateEl.classList.add('weekday');
+      }
+      
+      if (isOtherMonth) {
+        dateEl.classList.add('calendar-day-other-month');
+      }
+      
+      dateEl.textContent = day;
+      dateEl.dataset.day = day;
+      dateEl.dataset.otherMonth = isOtherMonth ? 'true' : 'false';
+      
+      // 添加点击事件
+      dateEl.addEventListener('click', () => {
+        openDayModal(day, isOtherMonth);
+      });
+      
+      return dateEl;
+    }
+    
+    // 打开日期操作弹窗
+    function openDayModal(day, isOtherMonth) {
+      let year, month;
+      
+      if (isOtherMonth) {
+        if (day <= 15) { // 简单判断：如果是下个月的日期
+          month = currentMonth + 1;
+          year = currentYear;
+          if (month > 11) {
+            month = 0;
+            year++;
+          }
+        } else { // 上个月的日期
+          month = currentMonth - 1;
+          year = currentYear;
+          if (month < 0) {
+            month = 11;
+            year--;
+          }
+        }
+      } else {
+        year = currentYear;
+        month = currentMonth;
+      }
+      
+      // 格式化日期
+      const formattedMonth = String(month + 1).padStart(2, '0');
+      const formattedDay = String(day).padStart(2, '0');
+      selectedDate = `${year}-${formattedMonth}-${formattedDay}`;
+      
+      // 更新弹窗内容
+      const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+      dayModalTitle.textContent = `${year}年${monthNames[month]}${day}日`;
+      
+      // 更新状态文本
+      if (exerciseRecords[selectedDate]) {
+        dayModalStatus.textContent = '已经标记这天进行了运动';
+        markAsExercised.classList.add('hidden');
+        markAsNotExercised.classList.remove('hidden');
+      } else {
+        dayModalStatus.textContent = '还没有标记这天进行运动';
+        markAsExercised.classList.remove('hidden');
+        markAsNotExercised.classList.add('hidden');
+      }
+      
+      // 显示弹窗
+      dayModal.classList.remove('opacity-0', 'pointer-events-none');
+      dayModal.querySelector('div').classList.remove('scale-95');
+      dayModal.querySelector('div').classList.add('scale-100');
+    }
+    
+    // 关闭日期操作弹窗
+    function closeDayModal() {
+      dayModal.classList.add('opacity-0', 'pointer-events-none');
+      dayModal.querySelector('div').classList.remove('scale-100');
+      dayModal.querySelector('div').classList.add('scale-95');
+      selectedDate = null;
+    }
+    
+    // 标记日期为已运动
+    function markDateAsExercised() {
+      if (selectedDate) {
+        exerciseRecords[selectedDate] = true;
+        saveExerciseRecords();
+        renderCalendar();
+        closeDayModal();
+        showToast('已标记为运动日！');
+      }
+    }
+    
+    // 标记日期为未运动
+    function markDateAsNotExercised() {
+      if (selectedDate && exerciseRecords[selectedDate]) {
+        delete exerciseRecords[selectedDate];
+        saveExerciseRecords();
+        renderCalendar();
+        closeDayModal();
+        showToast('已取消运动标记！');
+      }
+    }
+    
+    // 保存运动记录到本地存储
+    function saveExerciseRecords() {
+      localStorage.setItem('exerciseRecords', JSON.stringify(exerciseRecords));
+    }
+    
+    // 打开统计弹窗
+    function openStatsModal() {
+      // 更新统计数据
+      const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+      statsMonthLabel.textContent = `${currentYear}年 ${monthNames[currentMonth]}`;
+      
+      // 计算当月总天数
+      const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+      statsTotalDays.textContent = totalDays;
+      
+      // 计算运动天数
+      let exercisedDays = 0;
+      const monthStr = String(currentMonth + 1).padStart(2, '0');
+      
+      for (let day = 1; day <= totalDays; day++) {
+        const dateStr = `${currentYear}-${monthStr}-${String(day).padStart(2, '0')}`;
+        if (exerciseRecords[dateStr]) {
+          exercisedDays++;
+        }
+      }
+      
+      statsExercisedDays.textContent = exercisedDays;
+      
+      // 计算运动比例
+      const percentage = Math.round((exercisedDays / totalDays) * 100);
+      statsPercentage.textContent = `${percentage}%`;
+      
+      // 计算连续运动天数
+      const streak = calculateCurrentStreak();
+      statsStreak.textContent = streak;
+      
+      // 显示弹窗
+      statsModal.classList.remove('opacity-0', 'pointer-events-none');
+      statsModal.querySelector('div').classList.remove('scale-95');
+      statsModal.querySelector('div').classList.add('scale-100');
+    }
+    
+    // 关闭统计弹窗
+    function closeStatsModal() {
+      statsModal.classList.add('opacity-0', 'pointer-events-none');
+      statsModal.querySelector('div').classList.remove('scale-100');
+      statsModal.querySelector('div').classList.add('scale-95');
+    }
+    
+    // 计算当前连续运动天数
+    function calculateCurrentStreak() {
+      let streak = 0;
+      const today = new Date();
+      const checkDate = new Date(today);
+      
+      // 从今天开始往前检查
+      while (true) {
+        const dateStr = formatDate(checkDate);
+        
+        if (exerciseRecords[dateStr]) {
+          streak++;
+          checkDate.setDate(checkDate.getDate() - 1);
+        } else {
+          break;
+        }
+        
+        // 防止无限循环
+        if (streak > 365) break;
+      }
+      
+      return streak;
+    }
+    
+    // 格式化日期为YYYY-MM-DD
+    function formatDate(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+    
+    // 显示提示消息
+    function showToast(message) {
+      // 创建toast元素
+      const toast = document.createElement('div');
+      toast.className = 'fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-dark text-white px-4 py-2 rounded-lg shadow-lg z-50 opacity-0 transition-opacity duration-300';
+      toast.textContent = message;
+      
+      // 添加到页面
+      document.body.appendChild(toast);
+      
+      // 显示toast
+      setTimeout(() => {
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+      }, 10);
+      
+      // 3秒后隐藏toast
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+        
+        // 动画结束后移除元素
+        setTimeout(() => {
+          document.body.removeChild(toast);
+        }, 300);
+      }, 3000);
+    }
+    
+    // 设置事件监听器
+    function setupEventListeners() {
+      // 月份导航
+      prevMonthBtn.addEventListener('click', () => {
+        currentMonth--;
+        if (currentMonth < 0) {
+          currentMonth = 11;
+          currentYear--;
+        }
+        renderCalendar();
+      });
+      
+      nextMonthBtn.addEventListener('click', () => {
+        currentMonth++;
+        if (currentMonth > 11) {
+          currentMonth = 0;
+          currentYear++;
+        }
+        renderCalendar();
+      });
+      
+      // 统计弹窗
+      statsBtn.addEventListener('click', openStatsModal);
+      closeStats.addEventListener('click', closeStatsModal);
+      closeStatsBtn.addEventListener('click', closeStatsModal);
+      
+      // 点击弹窗外部关闭
+      statsModal.addEventListener('click', (e) => {
+        if (e.target === statsModal) {
+          closeStatsModal();
+        }
+      });
+      
+      // 日期操作弹窗
+      markAsExercised.addEventListener('click', markDateAsExercised);
+      markAsNotExercised.addEventListener('click', markDateAsNotExercised);
+      
+      // 点击弹窗外部关闭
+      dayModal.addEventListener('click', (e) => {
+        if (e.target === dayModal) {
+          closeDayModal();
+        }
+      });
+      
+      // 键盘事件：ESC关闭弹窗
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeDayModal();
+          closeStatsModal();
+        }
+      });
+      
+      // 滚动时改变导航栏样式
+      window.addEventListener('scroll', () => {
+        const header = document.querySelector('header');
+        if (window.scrollY > 10) {
+          header.classList.add('py-2');
+          header.classList.remove('py-4');
+        } else {
+          header.classList.add('py-4');
+          header.classList.remove('py-2');
+        }
+      });
+    }
+    
+    // 初始化
+    document.addEventListener('DOMContentLoaded', initCalendar);
+  </script>
+
+
+</body></html>
